@@ -1,9 +1,83 @@
-name: test
+name: daily
+
 on:
+  schedule:
+    - cron: "10 14 * * 1-5"
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: "backfill days (first time 60, normally 0)"
+        default: "0"
+      brokers:
+        description: "fetch brokers? yes / no"
+        default: "yes"
   push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
 jobs:
-  hello:
+  run:
     runs-on: ubuntu-latest
+    timeout-minutes: 300
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: Asia/Taipei
+      DATA_DIR: site-data
     steps:
-      - run: echo hello
+      - uses: actions/checkout@v4
+
+      - name: Load saved data
+        run: git clone --depth 1 -b data "https://github.com/${{ github.repository }}.git" site-data || mkdir -p site-data
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        if: github.event_name != 'push'
+        run: pip install -r requirements.txt
+
+      - name: Fetch daily data
+        if: github.event_name != 'push'
+        run: python scripts/daily.py --backfill "${{ github.event.inputs.backfill || '0' }}"
+
+      - name: Fetch brokers
+        if: github.event_name != 'push' && github.event.inputs.brokers != 'no'
+        continue-on-error: true
+        run: python scripts/brokers.py
+
+      - name: Save data
+        if: github.event_name != 'push'
+        run: |
+          cd site-data
+          rm -rf .git
+          git init -q -b data
+          git config user.name "chip-bot"
+          git config user.email "chip-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "data $(date +%F)" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - name: Build site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp watchlist.txt _site/data/
+          rsync -a --exclude .git site-data/ _site/data/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
