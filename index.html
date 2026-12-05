@@ -103,7 +103,7 @@ main{display:block}
 .drop button:first-child{border-top:0}
 .sh{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
 .sh h2{font-size:28px;line-height:1.15}
-.sh .px{font-size:32px;font-weight:900;line-height:1.1;text-align:right}
+.spx{font-size:clamp(30px,9vw,38px);font-weight:900;line-height:1.1}
 .star{width:44px;height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-size:20px;flex:none}
 .star[aria-pressed=true]{color:var(--acc);border-color:var(--acc)}
 .fig{position:relative;height:260px;margin-top:6px;touch-action:pan-y}
@@ -119,7 +119,9 @@ main{display:block}
 <section id="v-stock" class="view" hidden>
   <div class="srch"><label for="q" class="mu" style="font-size:13px">搜尋個股</label><input id="q" placeholder="輸入代號或名稱，例如 2330、鴻海" autocomplete="off"><div class="drop" id="drop" hidden></div></div>
   <div class="card" style="margin-top:14px">
-    <div class="sh"><div><h2 id="sNm"></h2><div class="mu n" id="sOhl" style="font-size:13px"></div></div><div style="display:flex;gap:10px;align-items:center"><div><div class="px n" id="sPx"></div><div class="n" id="sCh" style="text-align:right;font-size:14px"></div></div><span class="pill" id="trk"></span></div></div>
+    <div class="sh" style="align-items:center"><h2 id="sNm"></h2><span class="pill" id="trk"></span></div>
+    <div style="display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-top:6px"><div class="spx n" id="sPx"></div><div class="n" id="sCh" style="font-size:16px;font-weight:700"></div></div>
+    <div class="mu n" id="sOhl" style="font-size:13px;margin-top:2px"></div>
     <div class="seg" id="perSeg" style="margin-top:12px"><button data-k="d" aria-pressed="true">日K</button><button data-k="w" aria-pressed="false">週K</button><button data-k="m" aria-pressed="false">月K</button></div>
     <div class="ro n" id="ro" style="margin-top:10px"></div>
     <div class="fig" id="fig"><svg id="kc" role="img" aria-label="K線圖"></svg></div>
@@ -272,7 +274,7 @@ async function stock(){
   RW=(data?.r||[]).filter(r=>r[0]<=day());
   if(!RW.length){CS=[];$('sPx').textContent='—';$('sCh').textContent='';$('sOhl').textContent='這天以前沒有資料';$('kc').innerHTML='';$('ro').textContent='';$('inst').innerHTML='';$('marg').innerHTML='';return}
   const x=RW[RW.length-1],dc=dec(x[4]),pc=x[5]/(x[4]-x[5])*100;
-  $('sPx').textContent=fmt(x[4],dc);$('sPx').className='px n '+cls(x[5]);
+  $('sPx').textContent=fmt(x[4],dc);$('sPx').className='spx n '+cls(x[5]);
   $('sCh').innerHTML=`<span class="${cls(x[5])}">${x[5]>=0?'▲':'▼'}${fmt(x[5],dc)}　${sg(pc,2)}%</span>`;
   $('sOhl').textContent=`${dl(x[0])}　開 ${fmt(x[1],dc)}　高 ${fmt(x[2],dc)}　低 ${fmt(x[3],dc)}　量 ${fmt(x[6])} 張`;
   CS=group(RW,S.per);
