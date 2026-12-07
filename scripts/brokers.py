@@ -8,6 +8,7 @@ import re
 import time
 
 import requests
+from urllib.parse import urljoin
 
 from common import UA, load, log, num, save, today
 
@@ -44,17 +45,23 @@ def parse(txt):
 
 
 def one(code, ocr):
+    shown = False
     for attempt in range(6):
         s = requests.Session()
         s.headers["User-Agent"] = UA
         try:
-            html = s.get(BASE + "bsMenu.aspx", timeout=30).text
-            m = re.search(r'src="(CaptchaImage\.aspx\?guid=[^"]+)"', html)
+            r = s.get(BASE + "bsMenu.aspx", timeout=30)
+            html = r.text
+            m = re.search(r'src=["\']?([^"\'>\s]*CaptchaImage\.aspx\?guid=[^"\'>\s]+)', html, re.I)
             if not m:
-                log("  找不到驗證碼圖片，可能被擋")
-                time.sleep(10)
+                if not shown:  # 只印一次，方便判斷是不是被擋
+                    text = re.sub(r"<[^>]+>|\s+", " ", html)[:200]
+                    log(f"  找不到驗證碼圖片：HTTP {r.status_code}，網址 {r.url}，長度 {len(html)}")
+                    log(f"  網頁內容開頭：{text}")
+                    shown = True
+                time.sleep(5)
                 continue
-            img = s.get(BASE + m.group(1), timeout=30).content
+            img = s.get(urljoin(r.url, m.group(1)), timeout=30).content
             cap = re.sub(r"[^A-Z0-9]", "", ocr.classification(img).upper())
             if len(cap) != 5:
                 continue
@@ -93,8 +100,11 @@ def main():
     stocks = {c: m for c, n, m in load("stocks.json", [])}
     dates = load("market.json", {}).get("dates") or [today().strftime("%Y%m%d")]
     ds = dates[0]
-    ok = 0
+    ok = fail = 0
     for code in codes:
+        if ok == 0 and fail >= 3:
+            log("前 3 檔都失敗，看起來是被擋了，先停止，省得白跑")
+            break
         if stocks.get(code) == "上櫃":
             log(code, "是上櫃股票，分點先跳過")
             continue
@@ -106,6 +116,8 @@ def main():
             old["d"] = {d: old["d"][d] for d in sorted(old["d"], reverse=True)[:KEEP]}
             save(f"br/{code}.json", old)
             ok += 1
+        else:
+            fail += 1
         time.sleep(4)
     log(f"分點完成 {ok}/{len(codes)} 檔")
 
