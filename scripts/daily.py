@@ -188,7 +188,9 @@ def taifex_csv(url, data):
     if not r:
         return []
     txt = r.content.decode("cp950", errors="replace")
-    if "<html" in txt[:800].lower():
+    if "<html" in txt[:800].lower() or "," not in txt[:300]:
+        snippet = re.sub(r"<[^>]+>|\s+", " ", txt)[:150]
+        log("  期交所沒有回傳 CSV：", snippet)
         return []
     return list(csv.reader(io.StringIO(txt)))
 
@@ -281,11 +283,19 @@ def main():
             kcache[code] = load(f"k/{code}.json", {"r": []})["r"]
         return kcache[code]
 
-    start = (days[0] - dt.timedelta(days=14)).strftime("%Y/%m/%d")
-    end = days[-1].strftime("%Y/%m/%d")
-    log("期交所：", start, "~", end)
-    fut = fetch_fut_prices(start, end)
-    oi = fetch_fut_oi(start, end)
+    # 期交所一次最多查一個月，所以分段查
+    fut, oi = {}, {}
+    s = days[0] - dt.timedelta(days=14)
+    while s <= days[-1]:
+        e = min(s + dt.timedelta(days=27), days[-1])
+        a1, a2 = s.strftime("%Y/%m/%d"), e.strftime("%Y/%m/%d")
+        log("期交所：", a1, "~", a2)
+        for d, v in fetch_fut_prices(a1, a2).items():
+            fut.setdefault(d, {}).update(v)
+        for d, v in fetch_fut_oi(a1, a2).items():
+            oi.setdefault(d, {}).update(v)
+        s = e + dt.timedelta(days=1)
+    log(f"  期貨行情 {len(fut)} 天、期貨法人 {len(oi)} 天")
 
     for day in days:
         ds = day.strftime("%Y%m%d")
