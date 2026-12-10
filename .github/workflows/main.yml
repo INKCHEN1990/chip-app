@@ -18,6 +18,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: daily
@@ -34,12 +35,12 @@ jobs:
       TZ: Asia/Taipei
       DATA_DIR: site-data
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Load saved data
         run: git clone --depth 1 -b data "https://github.com/${{ github.repository }}.git" site-data || mkdir -p site-data
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -75,9 +76,9 @@ jobs:
           cp watchlist.txt _site/data/
           rsync -a --exclude .git site-data/ _site/data/
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
